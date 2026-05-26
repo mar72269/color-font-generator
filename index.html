@@ -1,0 +1,1117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aesthetic Generator | 3D Visualization</title>
+    
+    <!-- Preload UI Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    
+    <!-- Curated Typefaces for Generation -->
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@700&family=Playfair+Display:wght@700&family=Syne:wght@700&family=Outfit:wght@700&family=Lora:ital,wght@0,400;1,400&family=Work+Sans:wght@400&family=DM+Sans:wght@400&family=Merriweather:wght@400&display=swap" rel="stylesheet">
+
+    <!-- Three.js CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+    <style>
+        :root {
+            /* Deep Monochrome Theme */
+            --bg-color: #0F0F11;
+            --panel-bg: rgba(26, 26, 30, 0.6);
+            --panel-border: rgba(255, 255, 255, 0.08);
+            --text-main: #FFFFFF;
+            --text-muted: #8A8A93;
+            --accent: #FFFFFF;
+            
+            /* Dynamic Palette Variables */
+            --gen-c1: #0F0F11;
+            --gen-c2: #4A4A5A;
+            --gen-c3: #7A7A8A;
+            --gen-c4: #E0E0E0;
+
+            /* Dynamic Font Variables */
+            --gen-font-heading: 'Inter', sans-serif;
+            --gen-font-body: 'Inter', sans-serif;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+            display: flex;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        /* --- 3D Canvas Background --- */
+        #canvas-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+        }
+
+        /* --- UI Wrapper & Grid System --- */
+        #ui-wrapper {
+            position: relative;
+            z-index: 10;
+            width: 100%;
+            height: 100vh;
+            padding: 20px;
+            display: flex;
+            justify-content: space-between;
+            pointer-events: none; /* Let clicks pass through to 3D unless on a panel */
+            gap: 20px;
+        }
+
+        .panel-desktop {
+            pointer-events: auto;
+            background: var(--panel-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--panel-border);
+            border-radius: 16px;
+            box-shadow: 0 24px 48px rgba(0,0,0,0.4);
+            width: 400px;
+            height: calc(100vh - 40px);
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            padding: 30px;
+            gap: 24px;
+        }
+
+        /* Scrollbars for desktop panels */
+        .panel-desktop::-webkit-scrollbar { width: 6px; }
+        .panel-desktop::-webkit-scrollbar-track { background: transparent; }
+        .panel-desktop::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 4px; }
+
+        .content-group {
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+        
+        .push-bottom { margin-top: auto; }
+
+        header h1 {
+            font-size: 1.2rem;
+            font-weight: 600;
+            letter-spacing: -0.02em;
+            margin-bottom: 4px;
+        }
+
+        header p { color: var(--text-muted); font-size: 0.85rem; }
+
+        .shortcuts-hint {
+            display: flex;
+            gap: 12px;
+            margin-top: 12px;
+        }
+        
+        .kbd-shortcut {
+            background: rgba(255,255,255,0.1);
+            border: 1px solid rgba(255,255,255,0.2);
+            border-radius: 4px;
+            padding: 2px 6px;
+            font-size: 0.7rem;
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--text-muted);
+        }
+
+        .section-title {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: var(--text-muted);
+            margin-bottom: 12px;
+            font-weight: 600;
+        }
+
+        /* --- Adjustments Controls --- */
+        .adjustment-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(0,0,0,0.2);
+            padding: 10px 12px;
+            border-radius: 8px;
+            margin-bottom: 8px;
+            font-size: 0.85rem;
+        }
+
+        .adjustment-row label {
+            color: var(--text-main);
+            font-weight: 500;
+        }
+
+        .subtext {
+            font-size: 0.65rem;
+            color: var(--text-muted);
+            white-space: nowrap; /* Forces text to stay on one line */
+        }
+
+        input[type="color"] {
+            -webkit-appearance: none;
+            border: none;
+            width: 28px;
+            height: 28px;
+            border-radius: 4px;
+            cursor: pointer;
+            padding: 0;
+            background: transparent;
+            transition: width 0.2s;
+        }
+        input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+        input[type="color"]::-webkit-color-swatch { border: 1px solid rgba(255,255,255,0.2); border-radius: 4px; }
+
+        input[type="range"] {
+            width: 120px;
+            accent-color: var(--text-main);
+            cursor: pointer;
+            transition: width 0.2s;
+        }
+
+        select.style-select {
+            background: rgba(0,0,0,0.3);
+            color: var(--text-main);
+            border: 1px solid var(--panel-border);
+            border-radius: 4px;
+            padding: 4px 8px;
+            font-family: 'Inter', sans-serif;
+            outline: none;
+            cursor: pointer;
+        }
+        select.style-select option {
+            color: #000;
+        }
+
+        /* --- Controls --- */
+        .controls {
+            display: flex;
+            gap: 10px;
+        }
+
+        button {
+            background: transparent;
+            color: var(--text-main);
+            border: 1px solid var(--panel-border);
+            padding: 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-family: 'Inter', sans-serif;
+            font-weight: 500;
+            font-size: 0.9rem;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        button:hover { background: rgba(255,255,255,0.05); }
+
+        .btn-primary { background: var(--text-main); color: var(--bg-color); flex: 1; }
+        .btn-primary:hover { background: #E0E0E0; }
+        
+        .btn-favorite { color: #ff4757; }
+
+        .icon-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            cursor: pointer;
+            padding: 6px;
+            border-radius: 4px;
+            transition: color 0.2s, background 0.2s;
+        }
+        .icon-btn:hover { color: var(--text-main); background: rgba(255,255,255,0.05); }
+        .icon-btn.locked { color: var(--text-main); }
+
+        /* --- Component Previews --- */
+        .ui-preview-card {
+            background: var(--gen-c1);
+            border: 1px solid rgba(255,255,255,0.05);
+            padding: 20px;
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            transition: all 0.4s ease;
+        }
+        .ui-preview-card button {
+            background: var(--gen-c3); /* Changed to secondary color as requested */
+            color: var(--gen-c1);
+            border: none;
+            padding: 10px;
+            border-radius: 6px;
+            font-family: var(--gen-font-heading);
+            font-weight: 600;
+            width: 100%;
+        }
+        .ui-preview-card button:hover { transform: translateY(-1px); filter: brightness(1.1); }
+
+        /* --- Swatches --- */
+        .swatch-container { display: flex; flex-direction: column; gap: 10px; }
+        .swatch-row {
+            display: flex; align-items: center; justify-content: space-between;
+            background: rgba(0,0,0,0.2); padding: 8px; border-radius: 8px;
+            border: 1px solid transparent; transition: border-color 0.2s;
+        }
+        .swatch-row:hover { border-color: rgba(255,255,255,0.1); }
+        .color-display { display: flex; align-items: flex-start; gap: 12px; }
+        .color-box { width: 36px; height: 36px; border-radius: 6px; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.1); transition: background-color 0.4s ease; margin-top: 4px;}
+        .hex-code { font-family: 'JetBrains Mono', monospace; font-size: 0.85rem; text-transform: uppercase; }
+
+        /* Pill Contrast Indicators */
+        .contrast-pills {
+            display: flex;
+            gap: 6px;
+            margin-top: 6px;
+        }
+        .pill {
+            padding: 2px 10px;
+            border-radius: 12px;
+            font-size: 0.6rem;
+            font-weight: 600;
+            font-family: 'Inter', sans-serif;
+            border: 1px solid rgba(128,128,128,0.3);
+            box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+        }
+        .pill-black { color: #000; }
+        .pill-white { color: #fff; }
+
+        /* --- Typography Display --- */
+        .typography-container {
+            background: var(--gen-c1); color: var(--gen-c4); padding: 20px;
+            border-radius: 8px; border: 1px solid rgba(255,255,255,0.05);
+            transition: background-color 0.4s ease, color 0.4s ease; position: relative;
+        }
+        .typo-row { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; }
+        .typo-row:last-child { margin-bottom: 0; }
+        .typo-preview-text h2 { font-family: var(--gen-font-heading); font-size: 1.5rem; margin-bottom: 4px; transition: font-family 0.2s ease; }
+        .typo-preview-text p { font-family: var(--gen-font-body); font-size: 0.9rem; opacity: 0.9; transition: font-family 0.2s ease; line-height: 1.4; }
+        .font-name-label { font-family: 'JetBrains Mono', monospace; font-size: 0.65rem; opacity: 0.6; margin-top: 4px; display: block; }
+
+        /* --- Favorites --- */
+        .favorites-container {
+            display: flex; flex-direction: column; gap: 8px;
+        }
+        .favorite-item {
+            display: flex; align-items: center; justify-content: space-between;
+            background: rgba(0,0,0,0.2); padding: 10px; border-radius: 8px;
+            cursor: pointer; border: 1px solid transparent; transition: all 0.2s;
+        }
+        .favorite-item:hover { border-color: rgba(255,255,255,0.2); background: rgba(0,0,0,0.4); }
+        .fav-actions { display: flex; gap: 8px; } /* Added explicit spacing class */
+
+        /* --- WCAG Contrast --- */
+        .wcag-container {
+            display: flex; align-items: center; justify-content: space-between;
+            background: rgba(0,0,0,0.2); padding: 12px; border-radius: 8px;
+        }
+        .wcag-score { font-family: 'JetBrains Mono', monospace; font-weight: 700; }
+        .wcag-badge { font-size: 0.7rem; padding: 4px 8px; border-radius: 4px; font-weight: 600; letter-spacing: 0.05em; }
+        .badge-pass { background: rgba(46, 213, 115, 0.2); color: #2ed573; }
+        .badge-fail { background: rgba(255, 71, 87, 0.2); color: #ff4757; }
+
+        /* --- AI Input Styles --- */
+        .ai-input-container { display: flex; flex-direction: column; gap: 12px; }
+        .ai-input { background: rgba(0,0,0,0.3); border: 1px solid var(--panel-border); color: var(--text-main); padding: 12px; border-radius: 8px; font-family: 'Inter', sans-serif; font-size: 0.9rem; outline: none; transition: border-color 0.2s; }
+        .ai-input:focus { border-color: rgba(255,255,255,0.4); }
+        .ai-description { font-size: 0.8rem; color: var(--text-muted); margin-top: 4px; line-height: 1.5; }
+        .ai-title { color: var(--text-main); font-weight: 600; font-size: 0.9rem; margin-bottom: 2px; }
+
+        /* Toast */
+        #toast {
+            position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%) translateY(100px);
+            background: var(--text-main); color: var(--bg-color); padding: 12px 24px; border-radius: 30px;
+            font-weight: 500; font-size: 0.9rem; opacity: 0; transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            z-index: 100; box-shadow: 0 10px 20px rgba(0,0,0,0.2);
+        }
+        #toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+        /* --- Responsive Layout (Mobile Flex Ordering) --- */
+        @media (max-width: 768px) {
+            #ui-wrapper {
+                flex-direction: column;
+                justify-content: flex-start;
+                pointer-events: auto;
+                overflow-y: auto;
+                padding: 15px;
+                gap: 15px;
+            }
+            .panel-desktop {
+                display: contents; /* Strip out desktop panels to allow direct flex ordering */
+            }
+            .content-group {
+                background: var(--panel-bg);
+                backdrop-filter: blur(16px);
+                -webkit-backdrop-filter: blur(16px);
+                border: 1px solid var(--panel-border);
+                border-radius: 16px;
+                padding: 20px;
+                width: 100%;
+                box-shadow: 0 12px 24px rgba(0,0,0,0.3);
+                pointer-events: auto;
+            }
+            .push-bottom { margin-top: 0; }
+            
+            /* Specific Order Requirements for Mobile */
+            #group-controls { order: 1; }
+            #group-adjustments { order: 2; }
+            #group-typography { order: 3; }
+            
+            /* Other blocks fall into middle slots */
+            #group-ai { order: 4; }
+            #group-palette { order: 5; }
+            #group-component { order: 6; }
+            #group-wcag { order: 7; }
+
+            /* Favorites anchored exactly at bottom */
+            #group-favorites { order: 8; }
+            
+            .shortcuts-hint { display: none; }
+
+            /* Narrow down custom controls to ensure one line text */
+            input[type="color"] { width: 24px; height: 24px; }
+            input[type="range"] { width: 90px; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 3D Visualization Canvas -->
+    <div id="canvas-container"></div>
+
+    <!-- Interface Structure -->
+    <div id="ui-wrapper">
+        
+        <!-- LEFT COLUMN (Desktop Panels) -->
+        <div class="panel-desktop">
+            
+            <!-- Group: AI -->
+            <div id="group-ai" class="content-group">
+                <header>
+                    <h1>Aesthetic Generator</h1>
+                    <p>Mathematical Color & Typographic Pairings</p>
+                    <div class="shortcuts-hint">
+                        <span><kbd class="kbd-shortcut">Space</kbd> Generate</span>
+                        <span><kbd class="kbd-shortcut">Enter</kbd> AI Dream</span>
+                    </div>
+                </header>
+
+                <div class="section-title">✨ AI Vibe Matcher</div>
+                <div class="ai-input-container">
+                    <input type="text" id="ai-vibe-input" class="ai-input" placeholder="e.g., Cyberpunk neon, Calm forest...">
+                    <button class="btn-primary" id="btn-ai-generate" style="background: linear-gradient(135deg, #6e8efb, #a777e3); color: white; border: none; font-weight: 600;">
+                        ✨ Dream Vibe
+                    </button>
+                    <div id="ai-output" class="ai-description" style="display: none;"></div>
+                </div>
+            </div>
+
+            <!-- Group: Controls -->
+            <div id="group-controls" class="content-group">
+                <div class="controls">
+                    <button class="btn-primary" id="btn-generate">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2v6h-6"></path><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v6h6"></path></svg>
+                        Generate
+                    </button>
+                    <button id="btn-favorite" class="btn-favorite" title="Save to Favorites">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
+                    </button>
+                    <button id="btn-export" title="Export CSS">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Group: Adjustments -->
+            <div id="group-adjustments" class="content-group">
+                <div class="section-title">Manual Adjustments</div>
+                
+                <div class="adjustment-row">
+                    <div style="display: flex; flex-direction: column; gap: 4px;">
+                        <label for="base-hue-picker">Base Hue</label>
+                        <span class="subtext">use as first swatch</span>
+                    </div>
+                    <input type="color" id="base-hue-picker" value="#6e8efb">
+                </div>
+                
+                <div class="adjustment-row">
+                    <label for="saturation-slider">Saturation</label>
+                    <input type="range" id="saturation-slider" min="0" max="100" value="75">
+                </div>
+
+                <div class="adjustment-row">
+                    <label for="swatch-count-select">Swatch Count</label>
+                    <select id="swatch-count-select" class="style-select">
+                        <option value="4">4 Colors</option>
+                        <option value="3">3 Colors</option>
+                    </select>
+                </div>
+            </div>
+            
+            <!-- Group: Palette -->
+            <div id="group-palette" class="content-group">
+                <div class="section-title">Harmonic Palette</div>
+                <div class="swatch-container" id="palette-container">
+                    <!-- Swatches injected via JS -->
+                </div>
+            </div>
+
+            <!-- Group: Favorites -->
+            <div id="group-favorites" class="content-group push-bottom">
+                <div class="section-title">Favorites</div>
+                <div id="favorites-list" class="favorites-container">
+                    <div style="color: var(--text-muted); font-size: 0.85rem;">No favorites saved yet.</div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- RIGHT COLUMN (Desktop Panels) -->
+        <div class="panel-desktop">
+            
+            <!-- Group: Typography Preview -->
+            <div id="group-typography" class="content-group">
+                <div class="section-title">Typography Pairing</div>
+                <div class="typography-container">
+                    <div class="typo-row">
+                        <div class="typo-preview-text">
+                            <h2 id="preview-heading">Ag</h2>
+                            <span class="font-name-label" id="label-heading">Inter</span>
+                        </div>
+                        <button class="icon-btn lock-font-btn" data-target="heading" aria-label="Lock Heading Font">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon-unlock"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                        </button>
+                    </div>
+                    <div class="typo-row">
+                        <div class="typo-preview-text">
+                            <p id="preview-body">The quick brown fox jumps over the lazy dog. A visualization of structural aesthetic logic.</p>
+                            <span class="font-name-label" id="label-body">Inter</span>
+                        </div>
+                        <button class="icon-btn lock-font-btn" data-target="body" aria-label="Lock Body Font">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon-unlock"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Group: Component Preview Section -->
+            <div id="group-component" class="content-group">
+                <div class="section-title">Component Preview</div>
+                <div class="ui-preview-card">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <div style="width: 32px; height: 32px; border-radius: 50%; background: var(--gen-c3);"></div>
+                        <span style="font-size: 0.75rem; color: var(--gen-c4); font-family: var(--gen-font-body); opacity: 0.7;">Dashboard Mockup</span>
+                    </div>
+                    <div>
+                        <h3 style="color: var(--gen-c4); font-family: var(--gen-font-heading); font-size: 1.2rem; margin-bottom: 4px;">Welcome Back</h3>
+                        <p style="color: var(--gen-c4); font-family: var(--gen-font-body); opacity: 0.8; font-size: 0.85rem; line-height: 1.4;">Your mathematical palette has been applied to this component. Review the aesthetic below.</p>
+                    </div>
+                    <button>Action Primary</button>
+                </div>
+            </div>
+
+            <!-- Group: WCAG Contrast Section -->
+            <div id="group-wcag" class="content-group push-bottom">
+                <div class="section-title">Accessibility (Background vs Text)</div>
+                <div class="wcag-container">
+                    <span class="wcag-score" id="wcag-score">21.00:1</span>
+                    <span class="wcag-badge badge-pass" id="wcag-badge">AAA</span>
+                </div>
+            </div>
+            
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast">Saved!</div>
+
+    <script>
+        const apiKey = ""; 
+        
+        // --- SVGs for UI States ---
+        const SVG_UNLOCK = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 9.9-1"></path></svg>`;
+        const SVG_LOCK = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>`;
+
+        // --- Curated Font Pairings ---
+        const FONT_PAIRS = [
+            { heading: 'Space Grotesk', body: 'Inter' },
+            { heading: 'Playfair Display', body: 'Work Sans' },
+            { heading: 'Syne', body: 'Inter' },
+            { heading: 'Outfit', body: 'DM Sans' },
+            { heading: 'Lora', body: 'Inter' },
+            { heading: 'Inter', body: 'Inter' }
+        ];
+
+        // --- Global Application State ---
+        const state = {
+            colors: [
+                { id: 'c1', role: 'Background', hex: '#0F0F11', locked: false },
+                { id: 'c2', role: 'Primary', hex: '#4A4A5A', locked: false },
+                { id: 'c3', role: 'Secondary', hex: '#7A7A8A', locked: false },
+                { id: 'c4', role: 'Text/Accent', hex: '#E0E0E0', locked: false }
+            ],
+            fonts: {
+                heading: { name: 'Inter', locked: false },
+                body: { name: 'Inter', locked: false }
+            },
+            lightnessOffsets: [10, 50, 60, 90], 
+            harmonyAngle: 180,
+            favorites: [],
+            activeSwatchCount: 4
+        };
+
+        // --- 1. Mathematical Color Theory Functions ---
+
+        function hslToHex(h, s, l) {
+            l /= 100;
+            const a = s * Math.min(l, 1 - l) / 100;
+            const f = n => {
+                const k = (n + h / 30) % 12;
+                const color = l - a * Math.max(Math.min(k - 3, 9 - k, 1), -1);
+                return Math.round(255 * color).toString(16).padStart(2, '0');
+            };
+            return `#${f(0)}${f(8)}${f(4)}`.toUpperCase();
+        }
+
+        function hexToRgb(hex) {
+            const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+            return result ? [
+                parseInt(result[1], 16), parseInt(result[2], 16), parseInt(result[3], 16)
+            ] : [0, 0, 0];
+        }
+
+        function hexToHsl(hex) {
+            let r = 0, g = 0, b = 0;
+            if (hex.length == 4) {
+                r = parseInt("0x" + hex[1] + hex[1]);
+                g = parseInt("0x" + hex[2] + hex[2]);
+                b = parseInt("0x" + hex[3] + hex[3]);
+            } else if (hex.length == 7) {
+                r = parseInt("0x" + hex[1] + hex[2]);
+                g = parseInt("0x" + hex[3] + hex[4]);
+                b = parseInt("0x" + hex[5] + hex[6]);
+            }
+            r /= 255; g /= 255; b /= 255;
+            let cmax = Math.max(r, g, b), cmin = Math.min(r, g, b);
+            let delta = cmax - cmin, h = 0, s = 0, l = 0;
+
+            if (delta == 0) h = 0;
+            else if (cmax == r) h = ((g - b) / delta) % 6;
+            else if (cmax == g) h = (b - r) / delta + 2;
+            else h = (r - g) / delta + 4;
+
+            h = Math.round(h * 60);
+            if (h < 0) h += 360;
+            l = (cmax + cmin) / 2;
+            s = delta == 0 ? 0 : delta / (1 - Math.abs(2 * l - 1));
+            
+            return { h: Math.round(h), s: Math.round(s * 100), l: Math.round(l * 100) };
+        }
+
+        function generateIntelligentPalette(forcedHue = null, forcedSat = null, forcedHarmony = null) {
+            const isManual = forcedHue !== null;
+            
+            const baseHue = isManual ? forcedHue : Math.floor(Math.random() * 360);
+            const saturation = isManual ? forcedSat : (60 + Math.random() * 30);
+
+            if (!isManual && !forcedHarmony) {
+                const harmonies = [180, 30, 120];
+                state.harmonyAngle = harmonies[Math.floor(Math.random() * harmonies.length)];
+                
+                state.lightnessOffsets = [
+                    5 + Math.random() * 10,   
+                    45 + Math.random() * 15,  
+                    50 + Math.random() * 20,  
+                    85 + Math.random() * 10   
+                ];
+            }
+            
+            if (forcedHarmony) {
+                const harmonies = { 'complementary': 180, 'analogous': 30, 'triadic': 120 };
+                state.harmonyAngle = harmonies[forcedHarmony] || 180;
+            }
+
+            const newColors = [];
+            newColors[0] = state.colors[0].locked ? state.colors[0].hex : hslToHex(baseHue, saturation * 0.5, state.lightnessOffsets[0]);
+            newColors[1] = state.colors[1].locked ? state.colors[1].hex : hslToHex(baseHue, saturation, state.lightnessOffsets[1]);
+            newColors[2] = state.colors[2].locked ? state.colors[2].hex : hslToHex((baseHue + state.harmonyAngle) % 360, saturation * 0.8, state.lightnessOffsets[2]);
+            newColors[3] = state.colors[3].locked ? state.colors[3].hex : hslToHex((baseHue + state.harmonyAngle + 15) % 360, saturation * 0.4, state.lightnessOffsets[3]);
+
+            for (let i = 0; i < 4; i++) {
+                if (!state.colors[i].locked) state.colors[i].hex = newColors[i];
+            }
+        }
+
+
+        // --- 2. WCAG Contrast Calculation ---
+
+        function getLuminance(r, g, b) {
+            const a = [r, g, b].map(function (v) {
+                v /= 255;
+                return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+            });
+            return a[0] * 0.2126 + a[1] * 0.7152 + a[2] * 0.0722;
+        }
+
+        function getContrastRatio(hex1, hex2) {
+            const rgb1 = hexToRgb(hex1);
+            const rgb2 = hexToRgb(hex2);
+            const lum1 = getLuminance(rgb1[0], rgb1[1], rgb1[2]);
+            const lum2 = getLuminance(rgb2[0], rgb2[1], rgb2[2]);
+            const brightest = Math.max(lum1, lum2);
+            const darkest = Math.min(lum1, lum2);
+            return (brightest + 0.05) / (darkest + 0.05);
+        }
+
+
+        // --- 3. UI and State Management ---
+
+        function initUI() {
+            const paletteContainer = document.getElementById('palette-container');
+            paletteContainer.innerHTML = '';
+
+            // Slicing to activeSwatchCount respects the 3 vs 4 option dynamically
+            state.colors.slice(0, state.activeSwatchCount).forEach((color, index) => {
+                const row = document.createElement('div');
+                row.className = 'swatch-row';
+                row.innerHTML = `
+                    <div class="color-display">
+                        <div class="color-box" style="background-color: ${color.hex}"></div>
+                        <div>
+                            <div class="section-title" style="margin-bottom: 2px; font-size: 0.65rem;">${color.role}</div>
+                            <div class="hex-code">${color.hex}</div>
+                            <div class="contrast-pills">
+                                <span class="pill pill-black" style="background-color: ${color.hex}">Aa</span>
+                                <span class="pill pill-white" style="background-color: ${color.hex}">Aa</span>
+                            </div>
+                        </div>
+                    </div>
+                    <button class="icon-btn lock-color-btn" data-index="${index}" aria-label="Lock ${color.role} Color">
+                        ${color.locked ? SVG_LOCK : SVG_UNLOCK}
+                    </button>
+                `;
+                paletteContainer.appendChild(row);
+            });
+
+            document.querySelectorAll('.lock-color-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const idx = e.currentTarget.getAttribute('data-index');
+                    state.colors[idx].locked = !state.colors[idx].locked;
+                    e.currentTarget.innerHTML = state.colors[idx].locked ? SVG_LOCK : SVG_UNLOCK;
+                    e.currentTarget.classList.toggle('locked', state.colors[idx].locked);
+                });
+            });
+        }
+
+        function updateUI() {
+            document.documentElement.style.setProperty('--gen-c1', state.colors[0].hex);
+            document.documentElement.style.setProperty('--gen-c2', state.colors[1].hex);
+            document.documentElement.style.setProperty('--gen-c3', state.colors[2].hex);
+            document.documentElement.style.setProperty('--gen-c4', state.colors[3].hex);
+            document.documentElement.style.setProperty('--gen-font-heading', `'${state.fonts.heading.name}', sans-serif`);
+            document.documentElement.style.setProperty('--gen-font-body', `'${state.fonts.body.name}', sans-serif`);
+
+            const boxes = document.querySelectorAll('.color-box');
+            const hexes = document.querySelectorAll('.hex-code');
+            const pillsBlack = document.querySelectorAll('.pill-black');
+            const pillsWhite = document.querySelectorAll('.pill-white');
+            
+            state.colors.slice(0, state.activeSwatchCount).forEach((c, i) => {
+                if(boxes[i]) boxes[i].style.backgroundColor = c.hex;
+                if(hexes[i]) hexes[i].textContent = c.hex;
+                if(pillsBlack[i]) pillsBlack[i].style.backgroundColor = c.hex;
+                if(pillsWhite[i]) pillsWhite[i].style.backgroundColor = c.hex;
+            });
+
+            document.getElementById('label-heading').textContent = state.fonts.heading.name;
+            document.getElementById('label-body').textContent = state.fonts.body.name;
+
+            const ratio = getContrastRatio(state.colors[0].hex, state.colors[3].hex);
+            document.getElementById('wcag-score').textContent = ratio.toFixed(2) + ':1';
+            
+            const badge = document.getElementById('wcag-badge');
+            if (ratio >= 7) {
+                badge.textContent = 'AAA';
+                badge.className = 'wcag-badge badge-pass';
+            } else if (ratio >= 4.5) {
+                badge.textContent = 'AA';
+                badge.className = 'wcag-badge badge-pass';
+            } else {
+                badge.textContent = 'FAIL';
+                badge.className = 'wcag-badge badge-fail';
+            }
+
+            update3DScene();
+        }
+
+        document.querySelectorAll('.lock-font-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const target = e.currentTarget.getAttribute('data-target');
+                state.fonts[target].locked = !state.fonts[target].locked;
+                e.currentTarget.innerHTML = state.fonts[target].locked ? SVG_LOCK : SVG_UNLOCK;
+                e.currentTarget.classList.toggle('locked', state.fonts[target].locked);
+            });
+        });
+
+        // --- Favorites System ---
+        function saveFavorite() {
+            const fav = {
+                id: Date.now(),
+                colors: JSON.parse(JSON.stringify(state.colors)),
+                fonts: JSON.parse(JSON.stringify(state.fonts)),
+                count: state.activeSwatchCount
+            };
+            state.favorites.push(fav);
+            renderFavorites();
+            showToast("Added to Favorites!");
+        }
+
+        function renderFavorites() {
+            const container = document.getElementById('favorites-list');
+            if (state.favorites.length === 0) {
+                container.innerHTML = `<div style="color: var(--text-muted); font-size: 0.85rem;">No favorites saved yet.</div>`;
+                return;
+            }
+            
+            container.innerHTML = '';
+            state.favorites.forEach(fav => {
+                const el = document.createElement('div');
+                el.className = 'favorite-item';
+                
+                // Allow row to be clicked to load
+                el.onclick = () => loadFavorite(fav.id);
+                
+                const activeCount = fav.count || 4;
+                const swatches = fav.colors.slice(0, activeCount).map(c => `<div style="width: 14px; height: 14px; border-radius: 3px; background: ${c.hex}; display: inline-block; margin-right: 4px;"></div>`).join('');
+                
+                el.innerHTML = `
+                    <div>
+                        <div style="display: flex; margin-bottom: 4px;">${swatches}</div>
+                        <div style="font-size: 0.7rem; color: var(--text-muted);">${fav.fonts.heading.name} / ${fav.fonts.body.name}</div>
+                    </div>
+                    <div class="fav-actions">
+                        <button class="icon-btn apply-fav" data-id="${fav.id}" style="padding: 4px;" title="Apply Palette">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                        </button>
+                        <button class="icon-btn delete-fav" data-id="${fav.id}" style="padding: 4px;" title="Delete Palette">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                        </button>
+                    </div>
+                `;
+                container.appendChild(el);
+            });
+
+            // Prevent event bubbling when clicking action buttons directly
+            document.querySelectorAll('.apply-fav').forEach(btn => {
+                btn.onclick = (e) => {
+                    e.stopPropagation();
+                    loadFavorite(parseInt(e.currentTarget.dataset.id));
+                };
+            });
+
+            document.querySelectorAll('.delete-fav').forEach(btn => {
+                btn.onclick = (e) => {
+                    e.stopPropagation();
+                    state.favorites = state.favorites.filter(f => f.id != e.currentTarget.dataset.id);
+                    renderFavorites();
+                };
+            });
+        }
+
+        function loadFavorite(id) {
+            const fav = state.favorites.find(f => f.id === id);
+            if (!fav) return;
+            state.colors = JSON.parse(JSON.stringify(fav.colors));
+            state.fonts = JSON.parse(JSON.stringify(fav.fonts));
+            if (fav.count) {
+                state.activeSwatchCount = fav.count;
+                document.getElementById('swatch-count-select').value = fav.count;
+                initUI(); // Rebuild structure if count changed
+            }
+            
+            const hsl = hexToHsl(state.colors[1].hex);
+            document.getElementById('base-hue-picker').value = state.colors[1].hex;
+            document.getElementById('saturation-slider').value = hsl.s;
+
+            updateUI();
+        }
+
+        // --- Core Generation Trigger ---
+        function generateAll(source = 'random') {
+            let h = null, s = null;
+            
+            if (source === 'picker') {
+                const pickerHex = document.getElementById('base-hue-picker').value;
+                h = hexToHsl(pickerHex).h;
+                s = parseInt(document.getElementById('saturation-slider').value);
+            } 
+
+            if (source !== 'ai') {
+                generateIntelligentPalette(h, s);
+                
+                if (source !== 'picker') {
+                    const randomPair = FONT_PAIRS[Math.floor(Math.random() * FONT_PAIRS.length)];
+                    if (!state.fonts.heading.locked) state.fonts.heading.name = randomPair.heading;
+                    if (!state.fonts.body.locked) state.fonts.body.name = randomPair.body;
+                }
+            }
+
+            updateUI();
+
+            if (source !== 'picker') {
+                document.getElementById('base-hue-picker').value = state.colors[1].hex; 
+                document.getElementById('saturation-slider').value = hexToHsl(state.colors[1].hex).s;
+            }
+        }
+
+
+        // --- AI Gemini Integration ---
+        async function fetchWithRetry(url, options, maxRetries = 5) {
+            const delays = [1000, 2000, 4000, 8000, 16000];
+            for (let i = 0; i < maxRetries; i++) {
+                try {
+                    const response = await fetch(url, options);
+                    if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+                    return await response.json();
+                } catch (error) {
+                    if (i === maxRetries - 1) throw error;
+                    await new Promise(resolve => setTimeout(resolve, delays[i]));
+                }
+            }
+        }
+
+        async function generateFromAIVibe() {
+            const input = document.getElementById('ai-vibe-input').value.trim();
+            if (!input) return;
+
+            const btn = document.getElementById('btn-ai-generate');
+            const originalText = btn.innerHTML;
+            btn.innerHTML = `
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="spin" style="animation: spin 1s linear infinite;"><path d="M21 12a9 9 0 1 1-6.219-8.56"></path></svg>
+                Dreaming...
+            `;
+            btn.disabled = true;
+
+            const prompt = `Based on the aesthetic vibe "${input}", generate styling parameters for a web application. 
+            Choose fonts ONLY from this exact list: Space Grotesk, Playfair Display, Syne, Outfit, Lora, Work Sans, DM Sans, Merriweather, Inter.
+            The harmony rule MUST be one of: complementary, analogous, triadic.`;
+
+            const payload = {
+                contents: [{ parts: [{ text: prompt }] }],
+                systemInstruction: { parts: [{ text: "You are an expert design system architect and color theorist." }] },
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "OBJECT",
+                        properties: {
+                            hue: { type: "INTEGER", description: "Base hue from 0 to 360" },
+                            saturation: { type: "INTEGER", description: "Saturation from 0 to 100" },
+                            harmony: { type: "STRING", description: "Either 'complementary', 'analogous', or 'triadic'" },
+                            headingFont: { type: "STRING", description: "Selected heading font" },
+                            bodyFont: { type: "STRING", description: "Selected body font" },
+                            paletteName: { type: "STRING", description: "A creative, poetic 2-4 word name for this aesthetic" },
+                            description: { type: "STRING", description: "A 1-sentence poetic description of why these choices match the vibe" }
+                        },
+                        required: ["hue", "saturation", "harmony", "headingFont", "bodyFont", "paletteName", "description"]
+                    }
+                }
+            };
+
+            try {
+                const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+                
+                const data = await fetchWithRetry(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                const resultText = data.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (resultText) {
+                    const aiData = JSON.parse(resultText);
+                    
+                    generateIntelligentPalette(aiData.hue, aiData.saturation, aiData.harmony);
+                    
+                    if (!state.fonts.heading.locked) state.fonts.heading.name = aiData.headingFont;
+                    if (!state.fonts.body.locked) state.fonts.body.name = aiData.bodyFont;
+                    
+                    generateAll('ai'); 
+
+                    const outputDiv = document.getElementById('ai-output');
+                    outputDiv.style.display = 'block';
+                    outputDiv.innerHTML = `
+                        <div class="ai-title">${aiData.paletteName}</div>
+                        ${aiData.description}
+                    `;
+                }
+            } catch (err) {
+                console.error("AI Generation failed:", err);
+                const outputDiv = document.getElementById('ai-output');
+                outputDiv.style.display = 'block';
+                outputDiv.innerHTML = `<span style="color: #ff4757;">Failed to connect to AI. Please try again.</span>`;
+            } finally {
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+            }
+        }
+        
+        const styleSheet = document.createElement("style");
+        styleSheet.innerText = `@keyframes spin { 100% { transform: rotate(360deg); } }`;
+        document.head.appendChild(styleSheet);
+
+        // --- Export Utility ---
+        function exportCSS() {
+            const cssVars = `/* Aesthetic Generator Export */\n:root {\n  --color-background: ${state.colors[0].hex};\n  --color-primary: ${state.colors[1].hex};\n  --color-secondary: ${state.colors[2].hex};\n  --color-text: ${state.colors[3].hex};\n  --font-heading: '${state.fonts.heading.name}', sans-serif;\n  --font-body: '${state.fonts.body.name}', sans-serif;\n}`;
+            
+            const textArea = document.createElement("textarea");
+            textArea.value = cssVars;
+            document.body.appendChild(textArea);
+            textArea.select();
+            try {
+                document.execCommand('copy');
+                showToast("CSS Variables Copied!");
+            } catch (err) { console.error('Failed to copy', err); }
+            document.body.removeChild(textArea);
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 2500);
+        }
+
+
+        // --- 3. Three.js 3D Visualization Setup ---
+
+        let scene, camera, renderer, mainMesh, floatingMeshes = [], lights = [];
+
+        function init3D() {
+            const container = document.getElementById('canvas-container');
+            
+            scene = new THREE.Scene();
+            scene.fog = new THREE.FogExp2(0x000000, 0.04);
+            
+            camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+            camera.position.z = 15;
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            container.appendChild(renderer.domElement);
+
+            const torusGeo = new THREE.TorusKnotGeometry(2, 0.6, 128, 32);
+            const icosaGeo = new THREE.IcosahedronGeometry(0.8, 0);
+
+            const matMain = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2, metalness: 0.5 });
+            const matFloat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4, metalness: 0.1 });
+
+            mainMesh = new THREE.Mesh(torusGeo, matMain);
+            scene.add(mainMesh);
+
+            for(let i = 0; i < 5; i++) {
+                const mesh = new THREE.Mesh(icosaGeo, matFloat);
+                mesh.position.set((Math.random() - 0.5) * 12, (Math.random() - 0.5) * 12, (Math.random() - 0.5) * 8 - 2);
+                mesh.userData = { rx: Math.random() * 0.02, ry: Math.random() * 0.02, rz: Math.random() * 0.02 };
+                floatingMeshes.push(mesh);
+                scene.add(mesh);
+            }
+
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.4);
+            scene.add(ambientLight); lights.push(ambientLight);
+
+            const dirLight = new THREE.DirectionalLight(0xffffff, 1);
+            dirLight.position.set(5, 10, 7);
+            scene.add(dirLight); lights.push(dirLight);
+
+            const pointLight = new THREE.PointLight(0xffffff, 2, 50);
+            pointLight.position.set(-5, -5, -5);
+            scene.add(pointLight); lights.push(pointLight);
+
+            window.addEventListener('resize', onWindowResize, false);
+            animate();
+        }
+
+        function update3DScene() {
+            if (!scene) return;
+            renderer.setClearColor(new THREE.Color(state.colors[0].hex), 1);
+            scene.fog.color.set(state.colors[0].hex);
+            mainMesh.material.color.set(state.colors[1].hex);
+            floatingMeshes.forEach(mesh => mesh.material.color.set(state.colors[2].hex));
+            lights[1].color.set(state.colors[3].hex);
+            lights[0].color.set(state.colors[1].hex);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            mainMesh.rotation.x += 0.005;
+            mainMesh.rotation.y += 0.008;
+            const time = Date.now() * 0.001;
+            floatingMeshes.forEach((mesh, i) => {
+                mesh.rotation.x += mesh.userData.rx;
+                mesh.rotation.y += mesh.userData.ry;
+                mesh.position.y += Math.sin(time + i) * 0.01;
+            });
+            renderer.render(scene, camera);
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        // --- Initialization & Event Binding ---
+        window.onload = function() {
+            initUI();
+            init3D();
+            generateAll('random'); 
+
+            // Core listeners
+            document.getElementById('btn-generate').addEventListener('click', () => generateAll('random'));
+            document.getElementById('btn-export').addEventListener('click', exportCSS);
+            document.getElementById('btn-favorite').addEventListener('click', saveFavorite);
+            document.getElementById('btn-ai-generate').addEventListener('click', generateFromAIVibe);
+            
+            // Adjusters logic
+            const handleAdjust = () => generateAll('picker');
+            document.getElementById('base-hue-picker').addEventListener('input', handleAdjust);
+            document.getElementById('saturation-slider').addEventListener('input', handleAdjust);
+            
+            document.getElementById('swatch-count-select').addEventListener('change', (e) => {
+                state.activeSwatchCount = parseInt(e.target.value);
+                initUI();
+                updateUI();
+            });
+
+            document.getElementById('ai-vibe-input').addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') generateFromAIVibe();
+            });
+            
+            document.addEventListener('keydown', (e) => {
+                if (e.code === 'Space' && e.target === document.body) {
+                    e.preventDefault();
+                    generateAll('random');
+                }
+            });
+        };
+    </script>
+</body>
+</html>
